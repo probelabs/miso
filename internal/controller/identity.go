@@ -80,6 +80,11 @@ func (c Config) Startup(guestPEM []byte) (string, *x509.CertPool, error) {
 }
 
 func (c Config) validate() error {
+	if e := c.Enrollment; e != nil && len(e.Retired) > 0 {
+		if c.ControllerIP != teamControllerIP || len(e.Retired) >= len(e.Pool) || len(e.available())+len(e.Retired) != len(e.Pool) {
+			return errors.New("invalid retired team slots")
+		}
+	}
 	if c.ControllerIP == teamControllerIP {
 		if strings.TrimSpace(c.Tailnet) == "" || len(c.Seats) != 0 || c.Enrollment == nil || c.Enrollment.Pilot != nil || len(c.Enrollment.Pool) != deployment.TeamSeats || deployment.TeamSeats < 1 || deployment.TeamSeats > maxFleetSize-2 {
 			return errors.New("invalid team controller settings")

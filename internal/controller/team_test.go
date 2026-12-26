@@ -190,3 +190,57 @@ func TestTeamGrantAndDuplicateIdentity(t *testing.T) {
 		t.Fatal("recovered reservation from another tailnet")
 	}
 }
+
+func TestRetiredTeamSlot(t *testing.T) {
+	t.Setenv(deployment.OTLPEnv, "")
+	base, _, cloud, _, peer := fixture(t)
+	peer.UserProfile.LoginName = "pilot@" + deployment.Domain
+	peer.CapMap = tailcfg.PeerCapMap{deployment.Domain + "/miso": nil}
+	cfg := teamConfig()
+	dir := t.TempDir()
+	for _, sub := range []string{"requests", "ready"} {
+		if err := os.Mkdir(filepath.Join(dir, sub), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := func() *Enrollment {
+		s, err := New(cfg, cloud, base.who, tls.Certificate{}, nil, base.dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := s.NewEnrollment(cfg, dir, "100.68.90.1:443", "controller")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+	d, c := signupDevice(t)
+	old := start()
+	if signup(old, d, c).Code != 202 || old.claims["miso02"].Seat.Slot != "miso02" {
+		t.Fatal("initial")
+	}
+	for _, r := range [][]string{{"miso02", "miso02"}, {"other"}} {
+		cfg.Enrollment.Retired = r
+		if cfg.validate() == nil {
+			t.Fatal("bad retired list allowed")
+		}
+	}
+	cfg.Enrollment.Retired = []string{"miso02"}
+	for range 2 {
+		e := start()
+		if len(e.service.pool) != 19 || e.service.pool[0].Slot != "miso03" || len(cfg.Enrollment.Pool) != 20 {
+			t.Fatal("inventory changed")
+		}
+		if signup(e, d, c).Code != 202 || len(e.claims) != 1 || e.claims["miso03"].Seat.Slot != "miso03" {
+			t.Fatal("retired slot reused")
+		}
+	}
+	cfg.Enrollment.Retired = nil
+	s, err := New(cfg, cloud, base.who, tls.Certificate{}, nil, base.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.NewEnrollment(cfg, dir, "100.68.90.1:443", "controller"); err == nil {
+		t.Fatal("duplicate user allowed after removal of retirement")
+	}
+}

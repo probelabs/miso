@@ -114,7 +114,7 @@ func New(c Config, cloud Cloud, who Whois, cert tls.Certificate, ca *x509.CertPo
 	}
 	srv := &Service{fleet: map[string]*machine{}, cloud: cloud, who: who, ip: c.ControllerIP, dir: dir, tailnet: c.Tailnet, relayCert: cert}
 	if c.Enrollment != nil {
-		srv.pool = append([]PoolSlot(nil), c.Enrollment.Pool...)
+		srv.pool = c.Enrollment.available()
 		if c.Enrollment.Pilot != nil {
 			srv.pilot = *c.Enrollment.Pilot
 		}

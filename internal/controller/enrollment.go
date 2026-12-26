@@ -33,8 +33,17 @@ import (
 // prevents its recovery on restart. Never recycle a slot or its files.
 type PoolSlot struct{ Slot, Generation, IP string }
 type EnrollmentConfig struct {
-	Pool  []PoolSlot
-	Pilot *PilotIdentity `json:",omitempty"`
+	Pool    []PoolSlot
+	Retired []string       `json:",omitempty"`
+	Pilot   *PilotIdentity `json:",omitempty"`
+}
+
+// Retired slots remain in the deployment inventory. Never restore their
+// reservations, authorize a guest or allocate the slot to a different user.
+func (c *EnrollmentConfig) available() []PoolSlot {
+	return slices.DeleteFunc(slices.Clone(c.Pool), func(slot PoolSlot) bool {
+		return slices.Contains(c.Retired, slot.Slot)
+	})
 }
 
 // PilotIdentity is accepted only by the dedicated single-seat controller.
@@ -234,7 +243,7 @@ func publishRecord(path string, data []byte, replace bool) error {
 // worker needs a recent authenticated poll before creating any infrastructure.
 func (s *Service) NewEnrollment(c Config, dir, address, serverPEM string) (*Enrollment, error) {
 	if c.Enrollment == nil || c.validate() != nil || serverPEM == "" ||
-		c.Tailnet != s.tailnet || c.ControllerIP != s.ip || !slices.Equal(s.pool, c.Enrollment.Pool) ||
+		c.Tailnet != s.tailnet || c.ControllerIP != s.ip || !slices.Equal(s.pool, c.Enrollment.available()) ||
 		(c.Enrollment.Pilot != nil && *c.Enrollment.Pilot != s.pilot) {
 		return nil, errors.New("invalid enrollment configuration")
 	}

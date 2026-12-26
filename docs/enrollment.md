@@ -59,6 +59,14 @@ Self-service is off when the controller's `Enrollment` field is absent. Keep the
 
 To pause new requests, block enrollment on port 8443 and stop the worker as described in the runbook. Keep port 443 and the app grant for active users. Preserve the pool and exchange records across restarts. Removing an app grant revokes dynamic access. It does not destroy the disk or free the slot.
 
+## Replacing a workstation
+
+A new device key or a deleted EC2 instance cannot release an assignment. If the same user needs a fresh workstation, retire the old slot before asking them to enroll again.
+
+The team controller accepts an optional `Retired` list inside `Enrollment`. For example, adding `"Retired": ["miso02"]` alongside the existing `Pool` excludes that slot from recovery and new allocations. Keep the full ordered pool. Retired slots reduce usable capacity. Unknown or duplicate names and retiring the entire pool fail validation.
+
+This setting affects the controller only. During maintenance, pause enrollment and reconcile the old identity, worker receipts, stale leases, instance inventory and storage retention together. Preserve an offline rollback copy. Verify the worker can no longer import or act on the old assignment before opening enrollment. Never recycle a slot, generation, or exchange record. Older controllers ignore `Retired`, so restore compatible binary and state together. Once new assignments exist, reconcile them before any rollback.
+
 ## Validation
 
 Run the Python suites and the Go race tests. On a disposable macOS test account with the worker dependencies installed, use the following opt-in test. It exercises real Keychain entries and TLS with simulated Tailscale and AWS. It removes its test entries afterward.
